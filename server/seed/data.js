@@ -1,5 +1,8 @@
 const mongoose = require('mongoose');
+const dotenv = require('dotenv');
 const Product = require('../models/Product');
+
+dotenv.config();
 
 const products = [
     {
@@ -78,7 +81,7 @@ const products = [
 
 console.log('Starting seed script...');
 
-mongoose.connect('mongodb://localhost:27017/furniture-shop')
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/furniture-shop')
     .then(async () => {
         console.log('MongoDB Connected for Seeding');
         try {

@@ -1,8 +1,9 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const { getJwtSecret } = require('../config/jwt');
 
 const generateToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET || 'secret123', {
+    return jwt.sign({ id }, getJwtSecret(), {
         expiresIn: '30d',
     });
 };
@@ -17,8 +18,16 @@ const registerUser = async (req, res) => {
     if (!name || !email || !password) {
         return res.status(400).json({ message: 'Please provide name, email and password' });
     }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const trimmedName = name.trim();
+
+    if (!trimmedName) {
+        return res.status(400).json({ message: 'Please provide a valid name' });
+    }
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(normalizedEmail)) {
         return res.status(400).json({ message: 'Please provide a valid email address' });
     }
     if (password.length < 6) {
@@ -26,15 +35,15 @@ const registerUser = async (req, res) => {
     }
 
     try {
-        const userExists = await User.findOne({ email });
+        const userExists = await User.findOne({ email: normalizedEmail });
 
         if (userExists) {
             return res.status(400).json({ message: 'User already exists' });
         }
 
         const user = await User.create({
-            name,
-            email,
+            name: trimmedName,
+            email: normalizedEmail,
             password,
         });
 
@@ -65,8 +74,10 @@ const loginUser = async (req, res) => {
         return res.status(400).json({ message: 'Please provide email and password' });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     try {
-        const user = await User.findOne({ email });
+        const user = await User.findOne({ email: normalizedEmail });
 
         if (user && (await user.matchPassword(password))) {
             res.json({

@@ -13,10 +13,13 @@ const Navbar = () => {
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState('');
     const navigate = useNavigate();
+    const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
     const handleSearch = (e) => {
         e.preventDefault();
-        navigate(`/shop?search=${search}`);
+        const trimmed = search.trim();
+        navigate(trimmed ? `/shop?search=${encodeURIComponent(trimmed)}` : '/shop');
+        setIsOpen(false);
     };
 
     return (
@@ -25,7 +28,7 @@ const Navbar = () => {
                 <Link to="/" className="flex flex-col">
                     <div className="flex items-center gap-3">
                         <span className="text-2xl font-bold text-primary font-serif">Swain Furniture</span>
-                        <img src={appIcon} alt="Logo" className="w-20 h-20 object-contain" />
+                        <img src={appIcon} alt="Logo" className="w-12 h-12 object-contain" />
                     </div>
                     <span className="text-[10px] md:text-xs text-gray-500 font-medium tracking-wider uppercase">Your Ultimate Destination to Find The Best</span>
                 </Link>
@@ -50,9 +53,9 @@ const Navbar = () => {
                     <Link to="/shop" className="text-gray-600 hover:text-accent font-medium">Shop</Link>
                     <Link to="/cart" className="relative text-gray-600 hover:text-accent">
                         <ShoppingCart size={24} />
-                        {cart.length > 0 && (
+                        {totalItems > 0 && (
                             <span className="absolute -top-2 -right-2 bg-accent text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
-                                {cart.length}
+                                {totalItems}
                             </span>
                         )}
                     </Link>
@@ -90,9 +93,12 @@ const Navbar = () => {
                     </form>
                     <Link to="/" className="block text-gray-600 font-medium" onClick={() => setIsOpen(false)}>Home</Link>
                     <Link to="/shop" className="block text-gray-600 font-medium" onClick={() => setIsOpen(false)}>Shop</Link>
-                    <Link to="/cart" className="block text-gray-600 font-medium" onClick={() => setIsOpen(false)}>Cart ({cart.length})</Link>
+                    <Link to="/cart" className="block text-gray-600 font-medium" onClick={() => setIsOpen(false)}>Cart ({totalItems})</Link>
                     {user ? (
                         <>
+                            {user.isAdmin && (
+                                <Link to="/admin/dashboard" className="block text-gray-600 font-medium" onClick={() => setIsOpen(false)}>Dashboard</Link>
+                            )}
                             <span className="block text-gray-600 font-medium">Hello, {user.name}</span>
                             <button onClick={() => { logout(); setIsOpen(false); }} className="block text-gray-600 font-medium text-left w-full">Logout</button>
                         </>

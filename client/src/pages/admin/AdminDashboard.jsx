@@ -5,26 +5,62 @@ import API_URL from '../../config';
 
 const AdminDashboard = () => {
     const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const { user } = useContext(AuthContext);
     const navigate = useNavigate();
+
+    const fetchProducts = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const response = await fetch(`${API_URL}/products`);
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || 'Failed to fetch products');
+            }
+            setProducts(Array.isArray(data) ? data : []);
+        } catch (err) {
+            console.error('Error fetching products:', err);
+            setError(err.message || 'Failed to fetch products');
+        } finally {
+            setLoading(false);
+        }
+    };
 
     useEffect(() => {
         if (!user || !user.isAdmin) {
             navigate('/login');
-        } else {
-            fetchProducts();
+            return;
         }
-    }, [user, navigate]);
 
-    const fetchProducts = async () => {
-        try {
-            const response = await fetch(`${API_URL}/products`);
-            const data = await response.json();
-            setProducts(data);
-        } catch (error) {
-            console.error('Error fetching products:', error);
-        }
-    };
+        let active = true;
+        fetch(`${API_URL}/products`)
+            .then(async (response) => {
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.message || 'Failed to fetch products');
+                }
+                return data;
+            })
+            .then((data) => {
+                if (active) {
+                    setProducts(Array.isArray(data) ? data : []);
+                    setError('');
+                }
+            })
+            .catch((err) => {
+                console.error('Error fetching products:', err);
+                if (active) {
+                    setError(err.message || 'Failed to fetch products');
+                }
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        return () => { active = false; };
+    }, [user, navigate]);
 
     const deleteProduct = async (id) => {
         if (window.confirm('Are you sure you want to delete this product?')) {
@@ -39,10 +75,12 @@ const AdminDashboard = () => {
                 if (response.ok) {
                     fetchProducts();
                 } else {
-                    alert('Failed to delete product');
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.message || 'Failed to delete product');
                 }
-            } catch (error) {
-                console.error('Error deleting product:', error);
+            } catch (err) {
+                console.error('Error deleting product:', err);
+                alert('Failed to delete product');
             }
         }
     };
@@ -51,13 +89,23 @@ const AdminDashboard = () => {
         <div className="container mx-auto px-4 py-8">
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-                <Link to="/admin/product/new" className="bg-primary text-white px-4 py-2 rounded hover:bg-primary-dark">
+                <Link to="/admin/product/new" className="bg-primary text-white px-4 py-2 rounded hover:bg-gray-800 transition-colors">
                     Add Product
                 </Link>
             </div>
 
+            {error && (
+                <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded flex justify-between items-center">
+                    <span>{error}</span>
+                    <button onClick={fetchProducts} className="underline font-medium">Retry</button>
+                </div>
+            )}
+
             <div className="overflow-x-auto bg-white rounded-lg shadow">
-                <table className="min-w-full table-auto">
+                {loading ? (
+                    <div className="p-8 text-center text-gray-500">Loading products...</div>
+                ) : (
+                    <table className="min-w-full table-auto">
                     <thead className="bg-gray-100">
                         <tr>
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
@@ -82,6 +130,7 @@ const AdminDashboard = () => {
                         ))}
                     </tbody>
                 </table>
+                )}
             </div>
         </div>
     );

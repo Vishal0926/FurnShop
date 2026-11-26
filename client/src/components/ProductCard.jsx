@@ -2,12 +2,15 @@ import React from 'react';
 import { ShoppingCart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { motion } from 'framer-motion';
+import { FALLBACK_IMAGE } from '../config';
+
+const MotionDiv = motion.div;
 
 const ProductCard = ({ product }) => {
     const { addToCart } = useCart();
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
@@ -15,8 +18,9 @@ const ProductCard = ({ product }) => {
         >
             <div className="h-64 overflow-hidden relative group">
                 <img
-                    src={product.image}
+                    src={product.image || FALLBACK_IMAGE}
                     alt={product.name}
+                    onError={(e) => { e.currentTarget.src = FALLBACK_IMAGE; }}
                     className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500"
                 />
                 <button
@@ -40,7 +44,7 @@ const ProductCard = ({ product }) => {
                     <span className="text-gray-400 text-xs ml-2">({product.reviews} reviews)</span>
                 </div>
             </div>
-        </motion.div>
+        </MotionDiv>
     );
 };
 

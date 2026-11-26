@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { Trash2, Plus, Minus, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { FALLBACK_IMAGE } from '../config';
 
 const Cart = () => {
     const { cart, removeFromCart, updateQuantity, total } = useCart();
+    const [checkoutNotice, setCheckoutNotice] = useState(false);
 
     if (cart.length === 0) {
         return (
@@ -27,7 +29,12 @@ const Cart = () => {
                     {cart.map(item => (
                         <div key={item._id} className="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4">
                             <div className="w-24 h-24 flex-shrink-0 bg-gray-100 rounded-lg overflow-hidden">
-                                <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                                <img
+                                    src={item.image || FALLBACK_IMAGE}
+                                    alt={item.name}
+                                    onError={(e) => { e.currentTarget.src = FALLBACK_IMAGE; }}
+                                    className="w-full h-full object-cover"
+                                />
                             </div>
 
                             <div className="flex-1">
@@ -81,9 +88,17 @@ const Cart = () => {
                             <span>Total</span>
                             <span>₹{total}</span>
                         </div>
-                        <button className="w-full py-4 bg-accent text-white font-bold rounded-xl hover:bg-opacity-90 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-1">
+                        <button
+                            onClick={() => setCheckoutNotice(true)}
+                            className="w-full py-4 bg-accent text-white font-bold rounded-xl hover:bg-opacity-90 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-1"
+                        >
                             Proceed to Checkout
                         </button>
+                        {checkoutNotice && (
+                            <p className="mt-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                Checkout and order placement are not yet configured on the backend.
+                            </p>
+                        )}
                     </div>
                 </div>
             </div>

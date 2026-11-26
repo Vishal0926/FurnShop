@@ -1,63 +1,73 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
-import { useLocation } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import { Menu, X } from 'lucide-react';
 import API_URL from '../config';
 
 const Shop = () => {
     const [products, setProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const location = useLocation();
-    const queryParams = new URLSearchParams(location.search);
-    const categoryQuery = queryParams.get('category');
-    const searchQuery = queryParams.get('search');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const selectedCategory = searchParams.get('category') || 'All';
+    const searchQuery = searchParams.get('search') || '';
+    const queryKey = `${selectedCategory}|${searchQuery}`;
+    const [loadedKey, setLoadedKey] = useState('');
+    const [retryTick, setRetryTick] = useState(0);
+    const [error, setError] = useState('');
 
     // Sidebar state: hidden by default
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-    const [selectedCategory, setSelectedCategory] = useState(categoryQuery || 'All');
+    const loading = loadedKey !== `${queryKey}|${retryTick}`;
+
+    const fetchProducts = useCallback(() => {
+        setError('');
+        setRetryTick(t => t + 1);
+    }, []);
 
     useEffect(() => {
-        const fetchProducts = async () => {
-            setLoading(true);
-            try {
-                let url = `${API_URL}/products`;
-                const params = {};
-
-                if (selectedCategory && selectedCategory !== 'All') {
-                    params.category = selectedCategory;
-                }
-
-                // If search query exists from URL, it overrides category unless manually changed? 
-                // Let's mix them.
-                if (searchQuery) {
-                    params.search = searchQuery;
-                }
-
-                const res = await axios.get(url, { params });
-                setProducts(res.data);
-            } catch (error) {
-                console.error('Error fetching products:', error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchProducts();
-    }, [selectedCategory, searchQuery]);
-
-    useEffect(() => {
-        if (categoryQuery) {
-            setSelectedCategory(categoryQuery);
+        let active = true;
+        const params = {};
+        if (selectedCategory && selectedCategory !== 'All') {
+            params.category = selectedCategory;
         }
-    }, [categoryQuery]);
+        if (searchQuery) {
+            params.search = searchQuery;
+        }
+
+        axios.get(`${API_URL}/products`, { params })
+            .then((res) => {
+                if (!active) return;
+                setProducts(Array.isArray(res.data) ? res.data : []);
+                setError('');
+                setLoadedKey(`${queryKey}|${retryTick}`);
+            })
+            .catch((err) => {
+                console.error('Error fetching products:', err);
+                if (!active) return;
+                setError('Failed to load products. Please try again.');
+                setLoadedKey(`${queryKey}|${retryTick}`);
+            });
+
+        return () => { active = false; };
+    }, [selectedCategory, searchQuery, queryKey, retryTick]);
 
     const categories = ['All', 'Indoor', 'Outdoor', 'Office', 'Decoration'];
 
     const handleCategorySelect = (cat) => {
-        setSelectedCategory(cat);
-        setIsSidebarOpen(false); // Close sidebar on selection
+        const nextParams = new URLSearchParams(searchParams);
+        if (cat === 'All') {
+            nextParams.delete('category');
+        } else {
+            nextParams.set('category', cat);
+        }
+        setSearchParams(nextParams);
+        setIsSidebarOpen(false);
+    };
+
+    const clearFilters = () => {
+        setSearchParams({});
+        setIsSidebarOpen(false);
     };
 
     return (
@@ -117,21 +127,33 @@ const Shop = () => {
                         <div className="flex justify-center items-center h-64">
                             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
                         </div>
+                    ) : error ? (
+                        <div className="text-center py-16 bg-gray-50 rounded-xl">
+                            <p className="text-gray-600 mb-4">{error}</p>
+                            <button onClick={fetchProducts} className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-gray-800 transition-colors">Retry</button>
+                        </div>
                     ) : (
                         <>
-                            <div className="flex justify-between items-center mb-4">
+                            <div className="flex flex-wrap justify-between items-center mb-4 gap-2">
                                 <p className="text-gray-500">Showing {products.length} results</p>
-                                {selectedCategory !== 'All' && (
-                                    <div className="bg-accent/10 px-3 py-1 rounded-full text-sm text-accent font-medium">
-                                        Filter: {selectedCategory}
-                                    </div>
-                                )}
+                                <div className="flex items-center gap-2">
+                                    {selectedCategory !== 'All' && (
+                                        <div className="bg-accent/10 px-3 py-1 rounded-full text-sm text-accent font-medium">
+                                            Filter: {selectedCategory}
+                                        </div>
+                                    )}
+                                    {searchQuery && (
+                                        <div className="bg-gray-200 px-3 py-1 rounded-full text-sm text-gray-700 font-medium">
+                                            Search: "{searchQuery}"
+                                        </div>
+                                    )}
+                                </div>
                             </div>
 
                             {products.length === 0 ? (
                                 <div className="text-center py-20 bg-gray-50 rounded-xl">
                                     <h3 className="text-2xl font-bold text-gray-400">No products found</h3>
-                                    <button onClick={() => handleCategorySelect('All')} className="mt-4 text-accent hover:underline">Clear Filters</button>
+                                    <button onClick={clearFilters} className="mt-4 text-accent hover:underline">Clear Filters</button>
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

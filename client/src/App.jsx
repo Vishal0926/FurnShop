@@ -32,7 +32,7 @@ function App() {
             </main>
             <footer className="bg-primary text-white py-8 text-center mt-auto">
               <div className="container mx-auto px-4">
-                <p>&copy; 2024 FurnitureCo. All rights reserved.</p>
+                <p>&copy; {new Date().getFullYear()} Swain Furniture. All rights reserved.</p>
               </div>
             </footer>
           </div>

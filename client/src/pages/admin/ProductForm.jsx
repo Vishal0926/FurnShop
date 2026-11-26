@@ -11,6 +11,8 @@ const ProductForm = () => {
     const [category, setCategory] = useState('Indoor');
     const [description, setDescription] = useState('');
     const [uploading, setUploading] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [uploadError, setUploadError] = useState('');
     const [imageType, setImageType] = useState('url'); // 'url' or 'file'
 
     const { user } = useContext(AuthContext);
@@ -20,50 +22,50 @@ const ProductForm = () => {
     useEffect(() => {
         if (!user || !user.isAdmin) {
             navigate('/login');
-        } else if (id) {
-            fetchProduct();
+            return;
         }
+        if (!id) return;
+
+        let active = true;
+        axios.get(`${API_URL}/products/${id}`)
+            .then(({ data }) => {
+                if (!active) return;
+                setName(data.name);
+                setPrice(data.price);
+                setImage(data.image);
+                setCategory(data.category);
+                setDescription(data.description);
+            })
+            .catch((error) => {
+                console.error('Error fetching product:', error);
+            });
+
+        return () => { active = false; };
     }, [user, navigate, id]);
 
-    const fetchProduct = async () => {
-        try {
-            const { data } = await axios.get(`${API_URL}/products/${id}`);
-            setName(data.name);
-            setPrice(data.price);
-            setImage(data.image);
-            setCategory(data.category);
-            setDescription(data.description);
-        } catch (error) {
-            console.error('Error fetching product:', error);
-        }
-    };
-
     const uploadFileHandler = async (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files?.[0];
+        if (!file) return;
+
         const formData = new FormData();
         formData.append('image', file);
         setUploading(true);
+        setUploadError('');
 
         try {
             const config = {
                 headers: {
                     'Content-Type': 'multipart/form-data',
-                    'Authorization': `Bearer ${user.token}`, // Optional if upload route is public, but good practice
+                    'Authorization': `Bearer ${user.token}`,
                 },
             };
 
             const { data } = await axios.post(`${API_URL}/upload`, formData, config);
-
-            // Backend returns path like '/uploads/image.jpg'
-            // We need to make it a full URL for the frontend to display if it's served statically
-            // Or just store the relative path and handle display elsewhere.
-            // For simplicity, let's store the full URL if possible, or just the relative path and assume <img src={...}> works.
-            // Since we set up static serving, 'http://localhost:5000/uploads/...' should work.
-            // The backend returns '/uploads/...'
             setImage(`${BASE_URL}${data}`);
-            setUploading(false);
         } catch (error) {
             console.error(error);
+            setUploadError(error.response?.data?.message || 'Image upload failed');
+        } finally {
             setUploading(false);
         }
     };
@@ -91,6 +93,7 @@ const ProductForm = () => {
             }
         };
 
+        setSubmitting(true);
         try {
             if (id) {
                 await axios.put(`${API_URL}/products/${id}`, productData, config);
@@ -102,6 +105,8 @@ const ProductForm = () => {
             console.error('Error saving product:', error);
             const message = error.response?.data?.message || 'Failed to save product';
             alert(message);
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -176,6 +181,7 @@ const ProductForm = () => {
                         />
                     )}
                     {uploading && <p className="text-sm text-gray-500 mt-1">Uploading...</p>}
+                    {uploadError && <p className="text-sm text-red-600 mt-1">{uploadError}</p>}
                     {image && (
                         <div className="mt-2">
                             <p className="text-xs text-gray-500 mb-1">Preview:</p>
@@ -208,8 +214,12 @@ const ProductForm = () => {
                         required
                     ></textarea>
                 </div>
-                <button type="submit" className="bg-primary hover:bg-primary-dark text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full">
-                    {id ? 'Update Product' : 'Add Product'}
+                <button
+                    type="submit"
+                    disabled={uploading || submitting}
+                    className="bg-primary hover:bg-gray-800 disabled:opacity-50 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full transition-colors"
+                >
+                    {submitting ? 'Saving...' : id ? 'Update Product' : 'Add Product'}
                 </button>
             </form>
         </div>

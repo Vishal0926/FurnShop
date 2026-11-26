@@ -14,17 +14,41 @@ const categories = [
 
 const Home = () => {
     const [featuredProducts, setFeaturedProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    const fetchProducts = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const res = await axios.get(`${API_URL}/products`);
+            setFeaturedProducts(Array.isArray(res.data) ? res.data.slice(0, 4) : []);
+        } catch (err) {
+            console.error('Error fetching products:', err);
+            setError('Unable to load featured products right now. If the server was sleeping, please retry.');
+        } finally {
+            setLoading(false);
+        }
+    };
 
     useEffect(() => {
-        const fetchProducts = async () => {
-            try {
-                const res = await axios.get(`${API_URL}/products`);
-                setFeaturedProducts(res.data.slice(0, 4));
-            } catch (error) {
-                console.error('Error fetching products:', error);
-            }
-        };
-        fetchProducts();
+        let active = true;
+        axios.get(`${API_URL}/products`)
+            .then((res) => {
+                if (active) {
+                    setFeaturedProducts(Array.isArray(res.data) ? res.data.slice(0, 4) : []);
+                }
+            })
+            .catch((err) => {
+                console.error('Error fetching products:', err);
+                if (active) {
+                    setError('Unable to load featured products right now. If the server was sleeping, please retry.');
+                }
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => { active = false; };
     }, []);
 
     return (
@@ -67,11 +91,27 @@ const Home = () => {
             <section className="py-20 px-6 bg-gray-50">
                 <div className="container mx-auto">
                     <h2 className="text-3xl font-bold text-center mb-12 text-primary">Featured Products</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-                        {featuredProducts.map((product) => (
-                            <ProductCard key={product._id} product={product} />
-                        ))}
-                    </div>
+                    {loading ? (
+                        <div className="flex justify-center items-center h-48">
+                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+                        </div>
+                    ) : error ? (
+                        <div className="text-center py-8">
+                            <p className="text-gray-600 mb-4">{error}</p>
+                            <button
+                                onClick={fetchProducts}
+                                className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-gray-800 transition-colors"
+                            >
+                                Retry
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                            {featuredProducts.map((product) => (
+                                <ProductCard key={product._id} product={product} />
+                            ))}
+                        </div>
+                    )}
                     <div className="text-center mt-12">
                         <Link to="/shop" className="text-accent font-bold hover:underline text-lg">View All Products</Link>
                     </div>

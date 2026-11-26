@@ -28,6 +28,9 @@ exports.getProductById = async (req, res) => {
         if (!product) return res.status(404).json({ message: 'Product not found' });
         res.json(product);
     } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ message: 'Invalid product ID' });
+        }
         res.status(500).json({ message: error.message });
     }
 };
@@ -46,17 +49,30 @@ exports.getCategories = async (req, res) => {
 exports.createProduct = async (req, res) => {
     try {
         const { name, category, price, description, image } = req.body;
+
+        if (!name || !category || price === undefined || price === '' || !description || !image) {
+            return res.status(400).json({ message: 'All product fields are required' });
+        }
+
+        const numericPrice = Number(price);
+        if (Number.isNaN(numericPrice) || numericPrice < 0) {
+            return res.status(400).json({ message: 'Price must be a valid non-negative number' });
+        }
+
         const product = new Product({
-            name,
+            name: name.trim(),
             category,
-            price,
-            description,
-            image
+            price: numericPrice,
+            description: description.trim(),
+            image: image.trim()
         });
 
         const createdProduct = await product.save();
         res.status(201).json(createdProduct);
     } catch (error) {
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({ message: error.message });
+        }
         res.status(500).json({ message: error.message });
     }
 };
@@ -69,11 +85,18 @@ exports.updateProduct = async (req, res) => {
         const product = await Product.findById(req.params.id);
 
         if (product) {
-            product.name = name || product.name;
-            product.category = category || product.category;
-            product.price = price || product.price;
-            product.description = description || product.description;
-            product.image = image || product.image;
+            if (price !== undefined && price !== '') {
+                const numericPrice = Number(price);
+                if (Number.isNaN(numericPrice) || numericPrice < 0) {
+                    return res.status(400).json({ message: 'Price must be a valid non-negative number' });
+                }
+                product.price = numericPrice;
+            }
+
+            product.name = name !== undefined ? name.trim() : product.name;
+            product.category = category ?? product.category;
+            product.description = description !== undefined ? description.trim() : product.description;
+            product.image = image !== undefined ? image.trim() : product.image;
 
             const updatedProduct = await product.save();
             res.json(updatedProduct);
@@ -81,6 +104,9 @@ exports.updateProduct = async (req, res) => {
             res.status(404).json({ message: 'Product not found' });
         }
     } catch (error) {
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({ message: error.message });
+        }
         res.status(500).json({ message: error.message });
     }
 };
@@ -97,6 +123,9 @@ exports.deleteProduct = async (req, res) => {
             res.status(404).json({ message: 'Product not found' });
         }
     } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ message: 'Invalid product ID' });
+        }
         res.status(500).json({ message: error.message });
     }
 };
